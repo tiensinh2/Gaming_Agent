@@ -1,83 +1,91 @@
 # Gaming_Agent
 
-Mã nguồn làm việc cho cuộc thi Kaggle
+English | [Tiếng Việt](README.vi.md)
+
+Working code for the Kaggle competition
 [Generalist Gaming Agent](https://www.kaggle.com/competitions/generalist-gaming-agent).
 
-Mục tiêu: viết **một agent duy nhất** chơi được nhiều game chưa từng thấy, chỉ nhìn
-ảnh màn hình và gửi phím hoặc chuột. Mỗi quyết định phải xong trong tối đa 90 s,
-và game vẫn chạy trong lúc agent suy nghĩ, nên agent càng nhanh thì càng có nhiều
-hành động.
+Goal: write **one agent** that plays many games it has never seen, using only
+screenshots as input and keyboard or mouse as output. A single decision may take
+at most 90 s, and the game keeps running while the agent thinks, so a faster agent
+gets more actions in.
 
-## Trạng thái
+## Status
 
-Dự án đang ở giai đoạn đầu. `submission/agent.py` hiện là agent mẫu của ban tổ chức
-(mở màn hình bắt đầu rồi giữ phím mũi tên phải). Agent riêng chưa được viết.
+Early stage. `submission/agent.py` is still the organisers' sample agent (it opens
+the start screen, then holds the right arrow key). The project's own agent has not
+been written yet.
 
-## Cấu trúc thư mục
+## Layout
 
-| Đường dẫn | Nội dung |
+| Path | Contents |
 |---|---|
-| `submission/agent.py` | Nơi viết agent. Harness chỉ gọi `Agent.step(obs, tools) -> Action`. Docstring đầu file mô tả đầy đủ hợp đồng quan sát, hành động và giới hạn thời gian. |
-| `gga/` | Harness chạy cục bộ do cuộc thi cung cấp: trình duyệt, vòng lặp game, giao thức, chấm điểm (`runner.py`, `game.py`, `protocol.py`, `scoring.py`, ...). |
-| `kaggle_evaluation/` | Cổng đánh giá của Kaggle, chạy agent trong container nộp bài. |
-| `games.json` | Danh sách 4 game công khai (`asteroid_capitalist`, `blarglike`, `cavebots`, `off_line`) cùng mô tả và điểm tham chiếu. |
-| `assets.sha256` | Giá trị băm để kiểm tra bản build game trong `assets/`. |
-| `dataset_provenance.json` | Nguồn và phiên bản harness của bộ dữ liệu công khai. |
+| `submission/agent.py` | Where the agent goes. The harness only calls `Agent.step(obs, tools) -> Action`. The docstring at the top of the file documents the full contract: observation, actions and time limits. |
+| `gga/` | Local harness supplied by the competition: browser, game loop, protocol, scoring (`runner.py`, `game.py`, `protocol.py`, `scoring.py`, ...). |
+| `kaggle_evaluation/` | Kaggle's evaluation gateway, which runs the agent inside the submission container. |
+| `games.json` | The 4 public games (`asteroid_capitalist`, `blarglike`, `cavebots`, `off_line`) with descriptions and reference scores. |
+| `assets.sha256` | Hashes used to verify the game builds in `assets/`. |
+| `dataset_provenance.json` | Source and harness version of the public dataset. |
 
-`gga/`, `kaggle_evaluation/`, `games.json`, `assets.sha256` và `dataset_provenance.json`
-đến từ dữ liệu cuộc thi, không phải mã do dự án này viết, và tuân theo luật cuộc thi.
+`gga/`, `kaggle_evaluation/`, `games.json`, `assets.sha256` and `dataset_provenance.json`
+come from the competition data, not from this project, and are subject to the
+competition rules.
 
-## Không có trong repo
+## Not in this repo
 
-Hai thư mục sau rất nặng và là dữ liệu của cuộc thi, nên bị `.gitignore` bỏ qua. Cần
-tải từ trang cuộc thi trên Kaggle và đặt cạnh `games.json`:
+These directories are large and belong to the competition, so `.gitignore` excludes
+them. Download them from the competition page on Kaggle and place them next to
+`games.json`:
 
-- `assets/`: bản build web của các game. Kiểm tra bằng `python -m gga.assets verify`.
-- `kit/`: trình duyệt Chromium và các gói cài sẵn, dùng cho chạy ngoại tuyến.
+- `assets/`: web builds of the games. Check with `python -m gga.assets verify`.
+- `kit/`: Chromium and pre-built packages for offline runs.
 
-Notebook tham khảo của người khác cũng không được đưa vào repo.
+Third-party reference notebooks are not included either.
 
-## Chạy thử cục bộ
+## Running locally
 
-Cần `fastapi`, `uvicorn`, `pillow`. Ngoài Kaggle cần thêm `playwright` kèm Chromium.
+Needs `fastapi`, `uvicorn` and `pillow`. Outside Kaggle you also need `playwright`
+with its Chromium.
 
 ```
-# một game, 1 phút
+# one game, 1 minute
 python -m gga.runner --game off_line --agent submission/agent.py --minutes 1
 
-# tất cả game công khai
+# every public game
 python -m gga.runner --games all --agent submission/agent.py
 
-# điểm từng game của một lần chạy
-python -m gga.scoring --run runs/<thời_điểm>_<agent>
+# per-game scores of one run
+python -m gga.scoring --run runs/<timestamp>_<agent>
 ```
 
-Agent có sẵn để thử vòng chạy: `random`, `idle`. Mỗi lần chạy ghi vào `runs/` (gồm
-`steps.jsonl` với `timings_s.agent`, `latency_frames`, `wall_latency_s` của từng bước).
-Kết quả cục bộ không có điểm chính thức: bản game cục bộ không có bản sửa lỗi và seed cố
-định của bản chấm.
+Built-in agents for testing the loop include `random` and `idle` (see the `--agent`
+help in `gga/runner.py`). Each run writes to `runs/`, including `steps.jsonl` with
+`timings_s.agent`, `latency_frames` and `wall_latency_s` for every step. Local runs
+are unscored: the local game builds lack the evaluation's fixes and fixed engine
+seeds.
 
-## Hợp đồng của agent (tóm tắt)
+## Agent contract (summary)
 
-- `Agent()` được tạo một lần, trước game đầu tiên. Tải model trong `__init__`.
-- Cùng một `Agent` chơi lần lượt mọi game. `obs.elapsed_s` quay về gần 0 nghĩa là game
-  mới, khi đó cần xóa trạng thái của game cũ.
-- Game chạy 20 khung hình/giây, điểm quyết định cứ 4 khung (200 ms) một lần. Lệnh trả về
-  có hiệu lực từ điểm lưới kế tiếp.
-- Hành động: `click`, `move`, `drag`, `scroll`, `press_key`, `hold_keys`, `key_down`,
-  `key_up`, `wait`, `sequence` (chương trình có thời gian) và `skip`.
-- Quá 90 s cho một quyết định thì game kết thúc. Lỗi trong `step` sẽ phát `skip`.
+- `Agent()` is created once, before the first game. Load the model in `__init__`.
+- The same `Agent` plays every game in turn. When `obs.elapsed_s` drops back near 0 a
+  new game has started, so clear all per-game state.
+- The game runs at 20 frames per second, with a decision point every 4 frames
+  (200 ms). A reply takes effect at the next decision point.
+- Actions: `click`, `move`, `drag`, `scroll`, `press_key`, `hold_keys`, `key_down`,
+  `key_up`, `wait`, `sequence` (a timed program) and `skip`.
+- A decision longer than 90 s ends the game. An exception in `step` plays `skip`.
 
-## Hướng làm dự kiến
+## Planned design
 
-1. Lớp `Agent` chung: phát hiện game mới, reset trạng thái, gọi các thành phần con.
-2. `ActorAgent`: nhìn ảnh, trả một hành động, ưu tiên nhanh.
-3. `CoachAgent`: chạy nền, chậm hơn, ghi chú cho Actor.
-4. Controller (code do Coach viết, chạy mỗi 0.2 s): chỉ thêm khi đo được là cần.
+1. A shared `Agent` class: detect a new game, reset state, call the parts below.
+2. `ActorAgent`: look at the screen, return one action, built for speed.
+3. `CoachAgent`: runs in the background, slower, writes notes for the Actor.
+4. Controller (code written by the Coach, run every 0.2 s): add only if measurements
+   show it is needed.
 
-Đo `steps.jsonl` và độ trễ trước, rồi mới quyết định làm thêm tầng nào.
+Measure `steps.jsonl` and latency first, then decide which layers are worth building.
 
-## Giấy phép
+## License
 
-Mã do dự án này viết theo giấy phép MIT (xem `LICENSE`). Phần harness và dữ liệu cuộc thi
-tuân theo luật và điều khoản của cuộc thi trên Kaggle.
+Code written for this project is under the MIT License (see `LICENSE`). The
+competition harness and data follow the competition's rules and terms on Kaggle.
