@@ -1,0 +1,14 @@
+﻿# moi truong va du lieu nang (tai lai tu Kaggle)
+.venv/
+kit/
+assets/
+
+# notebook tham khao va file trung gian
+*.ipynb
+.bob_nb_dump.txt
+.bob/
+
+# ket qua chay va cache
+runs/
+__pycache__/
+*.pyc
