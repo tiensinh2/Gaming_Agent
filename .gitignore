@@ -12,3 +12,14 @@ assets/
 runs/
 __pycache__/
 *.pyc
+
+# generated Kaggle notebooks and downloaded run outputs
+build/
+kaggle-runs/
+
+# local credentials
+.env
+.env.*
+!.env.example
+kaggle.json
+access_token

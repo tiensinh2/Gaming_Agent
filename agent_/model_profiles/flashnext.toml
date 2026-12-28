@@ -1,0 +1,74 @@
+# Reference setup from cells 6 and 8 of gga-agent-0-429.ipynb.
+# Opt in with --profile. Keep checkpoint and backend choices out of agent code.
+
+[model]
+path = "/kaggle/input/models/dfranzen/intel-qwen3.8-flash-next-w4a16-autoround/transformers/default/1"
+weights = "indexed"
+required_files = ["tokenizer.json"]
+
+[model.config.quantization_config]
+quant_method = "auto-round"
+bits = 4
+
+[runtime]
+backend = "sglang-pennyroyal"
+served_name = "flashnext"
+wheelhouse = "/kaggle/input/datasets/dfranzen/pennyroyal-v253"
+required_wheels = ["sglang", "uv"]
+# The reference explicitly reinstalls this fork wheel after applying the lock.
+wheel_overrides = ["sglang"]
+python = "3.12"
+headers = true
+
+[server]
+bundled_cuda = true
+cuda_capability = "12.0"
+smoke_thinking = false
+args = [
+    "--load-format", "safetensors",
+    "--model-loader-extra-config", '{"enable_multithread_load":false}',
+    "--tensor-parallel-size", "1", "--dtype", "bfloat16", "--quantization", "auto-round",
+    "--kv-cache-dtype", "fp8_e4m3", "--mem-fraction-static", "0.94",
+    "--context-length", "65536", "--page-size", "64",
+    "--max-running-requests", "2", "--chunked-prefill-size", "8192",
+    "--max-prefill-tokens", "16384",
+    "--cuda-graph-max-bs-decode", "2", "--cuda-graph-bs-decode", "1", "2",
+    "--mamba-ssm-dtype", "bfloat16", "--max-mamba-cache-size", "16",
+    "--mamba-radix-cache-strategy", "extra_buffer", "--mamba-track-interval", "64",
+    "--mamba-backend", "flashinfer", "--linear-attn-decode-backend", "flashinfer",
+    "--linear-attn-prefill-backend", "flashinfer", "--moe-runner-backend", "auto",
+    "--ple-offload-embedding", "--trust-remote-code", "--mm-feature-transport", "cpu",
+    "--image-processor-backend", "pil", "--reasoning-parser", "qwen3",
+    "--tool-call-parser", "qwen3_coder", "--default-chat-template-kwargs", '{"preserve_thinking":true}',
+    "--watchdog-timeout", "1800", "--schedule-policy", "lpm", "--warmups", "structured_output",
+    "--enable-cache-report", "--enable-metrics", "--enable-request-time-stats-logging",
+    "--weight-loader-prefetch-checkpoints", "--weight-loader-drop-cache-after-load",
+    "--gdn-mtp-cache-mode", "none",
+]
+
+[server.env]
+PYTORCH_CUDA_ALLOC_CONF = "expandable_segments:True"
+TORCH_CUDA_ARCH_LIST = "12.0"
+SGLANG_ALLOW_OVERWRITE_LONGER_CONTEXT_LEN = "1"
+SGLANG_ENABLE_SM120_LOWM_BF16_GEMM = "1"
+SGLANG_SM120_ONLINE_MXFP8 = "0"
+SGLANG_SM120_LOWM_FP8_WEIGHT = "0"
+SGLANG_SM120_LM_HEAD_FP8 = "0"
+SGLANG_MAMBA_CONV_DTYPE = "bfloat16"
+SGLANG_NUMA_BIND_V2 = "false"
+SGLANG_MM_PREPROCESS_DEVICE = "cpu"
+FLASHINFER_NINJA_JOBS = "8"
+FLASHINFER_NVCC_THREADS = "2"
+
+[draft]
+path = "/kaggle/input/models/dfranzen/albucino-qwen3-8-flash-next-drafter/transformers/default/1"
+weights = "indexed"
+weight_key_prefix = "mtp.layers.0.mlp.experts."
+
+[draft.config.quantization_config]
+quant_method = "compressed-tensors"
+
+[draft.config.quantization_config.config_groups.mtp_routed_experts.weights]
+num_bits = 4
+group_size = 32
+symmetric = true

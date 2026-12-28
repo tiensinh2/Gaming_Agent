@@ -44,6 +44,16 @@ Third-party reference notebooks are not included either.
 
 ## Running locally
 
+For development without a local GPU, use the
+[Kaggle-first workflow](docs/kaggle-workflow.md). Build an uploadable notebook with:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/build_kaggle_notebook.py
+```
+
+Kaggle runs the model and evaluates the submission. The instructions below are
+for optional local browser runs.
+
 Needs `fastapi`, `uvicorn` and `pillow`. Outside Kaggle you also need `playwright`
 with its Chromium.
 
