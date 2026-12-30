@@ -258,18 +258,37 @@ class ModelServer:
         """Return the loopback base URL for this server."""
         return self.config.url
 
-    def request(self, path: str, body: dict | None = None, *, timeout: float = 10):
+    def request(self, path: str, body: dict | None = None, *, timeout: float = 10,
+                timings: dict | None = None):
         """Send a GET to local endpoint `path`, or a JSON POST if `body` is set.
 
         `timeout` is the HTTP socket timeout in seconds. Return decoded JSON,
         or `None` after a successful `/health` request. HTTP and decoding errors
         are passed to the caller.
         """
-        req = Request(self.url + path, data=json.dumps(body).encode() if body is not None else None,
+        start = time.perf_counter_ns()
+        payload = json.dumps(body).encode() if body is not None else None
+        req = Request(self.url + path, data=payload,
                       headers={'Content-Type': 'application/json'} if body is not None else {})
+        serialized = time.perf_counter_ns()
         with self.opener.open(req, timeout=timeout) as response:
+            headers_received = time.perf_counter_ns()
             data = response.read()
-        return json.loads(data) if path != '/health' else None
+        received = time.perf_counter_ns()
+        result = json.loads(data) if path != '/health' else None
+        finished = time.perf_counter_ns()
+        if timings is not None:
+            timings.update(
+                request_build_ms=(serialized - start) / 1e6,
+                http_until_headers_ms=(headers_received - serialized) / 1e6,
+                http_read_ms=(received - headers_received) / 1e6,
+                response_parse_ms=(finished - received) / 1e6,
+                request_total_ms=(finished - start) / 1e6,
+                request_bytes=len(payload or b''), response_bytes=len(data),
+            )
+            if isinstance(result, dict) and isinstance(result.get('usage'), dict):
+                timings['usage'] = result['usage']
+        return result
 
     def wait_until_ready(self, deadline: float) -> str:
         """Wait for health, the expected model name, and a vision response.
