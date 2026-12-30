@@ -9,6 +9,9 @@ runs and scored evaluation.
 The [detailed input and memory design](INPUT_AND_MEMORY.md) defines the game
 record, model request and reply formats, memory layers, and implementation
 checks. Use it when building the interfaces described below.
+The [shared CPU perception design](PERCEPTION.md) defines the opt-in E0–E6
+experiments, role-specific representations, view coordinate transforms and
+coach-controlled configuration. Actor and coach reuse one frame-local cache.
 The [memory layout](MEMORY.md) orders state by access frequency and defines
 which data lives in CPU RAM or on the GPU.
 The [offline model setup](MODEL_SETUP.md) defines selectable model profiles and
@@ -83,7 +86,8 @@ model. The same policy runs when the game ID, title, and genre are absent.
 | --- | --- |
 | `agent_/core.py` | Detect new episodes and reloads. Own the startup phase, game profile, evidence cache, and action receipts. |
 | `agent_/actions.py` | Turn model proposals into harness actions. Map coordinates, validate against `gga.protocol`, and manage timed input programs. |
-| `agent_/perception.py` | Decode and resize screenshots, track the coordinate transform, and summarize recent visual changes. |
+| `agent_/perception.py` | Existing image transport, JPEG passthrough, and viewport coordinate transform. |
+| `agent_/shared_perception.py` | Decode once per frame; cache adaptive resolution, color, ROI and symbolic representations for both actor and coach. |
 | `agent_/actor.py` | Propose an immediate action, such as starting a game, making a turn, or recovering from a screen change. |
 | `agent_/backend.py` | Define the inference interface. Support a fake backend for local checks and an offline model backend for Kaggle. |
 | `agent_/coach.py` | Analyze snapshots and feedback in the background. Create, revise, or retire controllers and send advice to the actor. |
