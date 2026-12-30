@@ -5,20 +5,26 @@ from __future__ import annotations
 import base64
 from dataclasses import dataclass
 from io import BytesIO
+from time import perf_counter_ns
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from gga.protocol import Observation
 
 
-def image_content(data: bytes, media_type: str) -> dict[str, object]:
+def image_content(data: bytes, media_type: str, *, timings: dict | None = None) -> dict[str, object]:
     """Wrap encoded `data` of the given `media_type` for SGLang image input.
 
     Return an OpenAI-compatible content item. This encodes the existing bytes
     as base64 for transport without decoding or recompressing the pixels.
     """
+    start = perf_counter_ns()
     encoded = base64.b64encode(data).decode('ascii')
-    return {'type': 'image_url', 'image_url': {'url': f'data:{media_type};base64,{encoded}'}}
+    item = {'type': 'image_url', 'image_url': {'url': f'data:{media_type};base64,{encoded}'}}
+    if timings is not None:
+        timings.update(base64_ms=(perf_counter_ns() - start) / 1e6,
+                       encoded_image_bytes=len(data), base64_bytes=len(encoded))
+    return item
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,9 +46,9 @@ class ImageView:
         left, top, right, bottom = self.source_box
         return left + round(x * (right - left - 1) / 999), top + round(y * (bottom - top - 1) / 999)
 
-    def content_item(self) -> dict[str, object]:
+    def content_item(self, *, timings: dict | None = None) -> dict[str, object]:
         """Return this view as an image content item for a model request."""
-        return image_content(self.jpeg, 'image/jpeg')
+        return image_content(self.jpeg, 'image/jpeg', timings=timings)
 
 
 def prepare_image(jpeg: bytes, viewport: tuple[int, int], *, long_edge: int = 640,
@@ -93,7 +99,8 @@ def prepare_image(jpeg: bytes, viewport: tuple[int, int], *, long_edge: int = 64
 
 def prepare_observation(obs: Observation, *, long_edge: int = 640,
                         crop: tuple[int, int, int, int] | None = None,
-                        quality: int = 85) -> ImageView:
+                        quality: int = 85, backend_resize: bool = False,
+                        timings: dict | None = None) -> ImageView:
     """Build one model image from `obs.image` and its harness viewport.
 
     Return the current JPEG view and its action coordinate transform. Pass
@@ -101,7 +108,18 @@ def prepare_observation(obs: Observation, *, long_edge: int = 640,
     `obs.frames` and `obs.history` are left untouched for motion and evidence.
     Raise `ValueError` if the observation has no usable viewport or JPEG.
     """
+    start = perf_counter_ns()
     width, height = obs.info.get('width'), obs.info.get('height')
     if type(width) is not int or type(height) is not int or min(width, height) < 1:
         raise ValueError('Observation info must provide a positive integer width and height')
-    return prepare_image(obs.image, (width, height), long_edge=long_edge, crop=crop, quality=quality)
+    if backend_resize and crop is not None:
+        raise ValueError('Backend resize path does not support agent-side crop')
+    # Full JPEG passthrough: backend must enforce the desired vision budget.
+    budget = max(width, height) if backend_resize else long_edge
+    view = prepare_image(obs.image, (width, height), long_edge=budget, crop=crop, quality=quality)
+    if timings is not None:
+        timings.update(prepare_ms=(perf_counter_ns() - start) / 1e6,
+                       source_bytes=len(obs.image), view_bytes=len(view.jpeg),
+                       source_size=[width, height], view_size=list(view.size),
+                       passthrough=view.jpeg is obs.image, backend_resize=backend_resize)
+    return view
